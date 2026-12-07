@@ -43,6 +43,10 @@
     "./classes": {
       "types": "./src/classes.d.ts",
       "default": "./src/classes.mjs"
+    },
+    "./font-sizes": {
+      "types": "./src/font-sizes.d.ts",
+      "default": "./src/font-sizes.mjs"
     }
   },
   "files": [
@@ -50,7 +54,9 @@
     "src/tokens.css",
     "src/motion.css",
     "src/classes.mjs",
-    "src/classes.d.ts"
+    "src/classes.d.ts",
+    "src/font-sizes.mjs",
+    "src/font-sizes.d.ts"
   ],
   "scripts": {
     "build": "tsc",
@@ -64,10 +70,10 @@
     "tailwindcss": "^3"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.2",
-    "eslint": "^9.39.2",
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
     "tailwindcss": "^3.4.1",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.70.1"
+    "typescript-eslint": "^8.74.0"
   }
 }
