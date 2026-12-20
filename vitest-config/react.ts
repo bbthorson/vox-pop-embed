@@ -1,12 +1,15 @@
 import { defineConfig, type ViteUserConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { workspaceAliases } from './aliases';
 import { sharedTestDefaults } from './defaults';
 
-/** Always runs first, so a workspace's own setup can override any stub in it. */
-const jsdomSetup = path.join(path.dirname(fileURLToPath(import.meta.url)), 'jsdom-setup.ts');
+/** Always runs first, so `process.env` is snapshotted before any setup or test runs. */
+const vitestConfigDir = path.dirname(fileURLToPath(import.meta.url));
+const envIsolationSetup = path.join(vitestConfigDir, 'env-isolation.ts');
+const jsdomSetup = path.join(vitestConfigDir, 'jsdom-setup.ts');
+const jsdomBlobCompat = path.join(vitestConfigDir, 'jsdom-blob-compat.mjs');
 
 /**
  * Vitest baseline for the workspaces that render React into jsdom — apps/web,
@@ -15,8 +18,9 @@ const jsdomSetup = path.join(path.dirname(fileURLToPath(import.meta.url)), 'jsdo
  * See `node.ts` for why the two presets are separate files rather than one
  * preset with a flag.
  *
- * `setupFiles` is prepended with `jsdom-setup.ts` — jest-dom's matchers and
- * the jsdom shims every React workspace needs — rather than replaced, so a
+ * `setupFiles` is prepended with `env-isolation.ts` and `jsdom-setup.ts` —
+ * `process.env` isolation under `vmThreads`, jest-dom's matchers, and the
+ * jsdom shims every React workspace needs — rather than replaced, so a
  * workspace lists only its own setup.
  *
  * Aliases go under `resolve.alias`, which is where six of the seven consumers
@@ -38,8 +42,10 @@ export function reactPreset(overrides: ViteUserConfig = {}): ViteUserConfig {
         test: {
             ...sharedTestDefaults,
             environment: 'jsdom',
+            // Lets Vitest read jsdom 31.3+ Blob bytes; see jsdom-blob-compat.mjs.
+            execArgv: ['--import', pathToFileURL(jsdomBlobCompat).href],
             ...testRest,
-            setupFiles: [jsdomSetup, ...(Array.isArray(setupFiles) ? setupFiles : [setupFiles])],
+            setupFiles: [envIsolationSetup, jsdomSetup, ...(Array.isArray(setupFiles) ? setupFiles : [setupFiles])],
         },
     });
 }

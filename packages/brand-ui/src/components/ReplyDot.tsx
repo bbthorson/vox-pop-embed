@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { m, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Mic, Square, Send, X, Loader2 } from 'lucide-react';
 import { useAudioRecorder } from '@antiphony/capture-kit';
-import { setAudioSessionType } from '../utils/audio-session';
+import { setAudioSessionType, stopActivePlayback } from '../utils/audio-session';
 import { recorderErrorMessage, recorderInterruptionMessage } from '../recorder-copy';
 import { useContainerSize } from '../hooks/use-container-size';
 import { HairlineRipple } from './HairlineRipple';
@@ -199,7 +199,7 @@ export function ReplyDot({
     dotLabel,
     dotLayoutId,
     dotVariant = 'ring',
-    dotTone = 'accent-warm',
+    dotTone = 'primary',
     maxDurationMs,
 }: ReplyDotProps) {
     const [phase, setPhase] = useState<ReplyPhase>('idle');
@@ -281,6 +281,9 @@ export function ReplyDot({
      */
     useEffect(() => {
         if (status !== 'recorded' || phase !== 'recording') return;
+        // Release the mic route back to media playback so iOS doesn't keep
+        // subsequent audio on the quiet earpiece / ringer-obeying category.
+        setAudioSessionType('playback');
         setPhase('review');
         // The kit ended the take itself (the mic went quiet or away). The audio
         // so far is kept and goes to review like any other take; the message
@@ -300,6 +303,7 @@ export function ReplyDot({
      */
     useEffect(() => {
         if (status !== 'error' || !errorKind) return;
+        setAudioSessionType('playback');
         // Cut off before any audio is not a fault anyone can fix in settings —
         // it is a retry, so it reads as a notice where the consumer has one.
         if (errorKind === 'interrupted') showNotice(recorderErrorMessage(errorKind));
@@ -320,6 +324,8 @@ export function ReplyDot({
         // first, flipping to `recording` would immediately satisfy
         // `recorded && phase === 'recording'` and jump straight to review.
         reset();
+        // Pause any playing prompt/review audio so it doesn't bleed into the take.
+        stopActivePlayback();
         // Undo ListenDot's `playback` category, which does not permit capture.
         setAudioSessionType('play-and-record');
         start();
@@ -545,6 +551,7 @@ export function ReplyDot({
                                 >
                                     <ListenDot
                                         audioUrl={audioUrl}
+                                        durationMs={recording?.durationMs}
                                         subject="your recording"
                                         // Route playback failures into our own
                                         // error state so they surface wherever
@@ -604,7 +611,7 @@ export function ReplyDot({
                     <m.button
                         key="discard-flank"
                         onClick={handleDiscard}
-                        className="absolute z-10 w-12 h-12 rounded-full border-2 border-border bg-card flex items-center justify-center shadow-sm"
+                        className="absolute z-10 w-12 h-12 rounded-full border-2 border-border bg-card flex items-center justify-center shadow-xs"
                         // Dynamic offset lives in `left` (not `transform`) so a
                         // future transform-based animation (e.g. a hover scale)
                         // can't clobber the positioning. `transform` stays purely
